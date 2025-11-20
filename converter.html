@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DMS → Decimal Converter (Full Version)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <span class="header-accent">🌸</span>
+        <h2 style="display:inline-block;margin:0">DMS → Decimal Converter</h2>
+      </div>
+      <div>
+        <button class="toggle-btn" id="toggleBtn">🌙 Dark/Light Mode</button>
+      </div>
+    </div>
+
+    <h3 style="margin-top:18px">Auto Parse dari ExifTool</h3>
+    <textarea id="raw" rows="3" placeholder='Contoh: 6 deg 58\' 5.65" S, 107 deg 37\' 44.61" E'></textarea>
+    <div style="margin-bottom:14px"><button class="button-primary" onclick="autoParse()">Parse & Convert</button></div>
+
+    <hr style="border:none;border-top:1px solid rgba(0,0,0,0.08);margin:18px 0">
+
+    <h3>Input Latitude (Lintang)</h3>
+    <input id="lat_deg" type="number" placeholder="Degrees (°)">
+    <input id="lat_min" type="number" placeholder="Minutes (')">
+    <input id="lat_sec" type="number" placeholder='Seconds ("')>
+    <select id="lat_dir"><option>N</option><option>S</option></select>
+
+    <h3 style="margin-top:18px">Input Longitude (Bujur)</h3>
+    <input id="lon_deg" type="number" placeholder="Degrees (°)">
+    <input id="lon_min" type="number" placeholder="Minutes (')">
+    <input id="lon_sec" type="number" placeholder='Seconds ("')>
+    <select id="lon_dir"><option>E</option><option>W</option></select>
+
+    <div style="margin-top:12px"><button class="button-primary" onclick="convert()">Convert Manual</button></div>
+
+    <div id="output" class="result" style="display:none"></div>
+  </div>
+
+<script>
+// Toggle dark mode
+const toggleBtn = document.getElementById('toggleBtn');
+toggleBtn.addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  toggleBtn.textContent = document.body.classList.contains('dark') ? '☀️ Light Mode' : '🌙 Dark Mode';
+});
+
+function dmsToDecimal(deg, min, sec, dir) {
+  if (deg === '' || deg === undefined) return NaN;
+  let dec = Number(deg) + (Number(min) || 0)/60 + (Number(sec) || 0)/3600;
+  if (dir === 'S' || dir === 'W') dec = -dec;
+  return Math.round((dec + Number.EPSILON) * 1000000) / 1000000; // 6 decimals
+}
+
+function displayResult(lat, lon) {
+  const out = document.getElementById('output');
+  out.style.display = 'block';
+  out.innerHTML = `📍 Decimal Latitude: <b>${lat}</b><br>📍 Decimal Longitude: <b>${lon}</b><br><br>🌍 Google Maps:<br><a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">${lat}, ${lon}</a>`;
+}
+
+function convert() {
+  const lat = dmsToDecimal(
+    document.getElementById('lat_deg').value,
+    document.getElementById('lat_min').value,
+    document.getElementById('lat_sec').value,
+    document.getElementById('lat_dir').value
+  );
+  const lon = dmsToDecimal(
+    document.getElementById('lon_deg').value,
+    document.getElementById('lon_min').value,
+    document.getElementById('lon_sec').value,
+    document.getElementById('lon_dir').value
+  );
+  if (isNaN(lat) || isNaN(lon)) { alert('Isi semua nilai dengan benar.'); return; }
+  displayResult(lat, lon);
+}
+
+function autoParse() {
+  const text = document.getElementById('raw').value.trim();
+  if (!text) { alert('Masukkan string DMS dari ExifTool.'); return; }
+
+  // pattern to match: deg min sec dir (for two coords optionally)
+  const regexBoth = /(\d+)\D+(\d+)\D+([\d.]+)\D*([NS])\D*,?\s*(\d+)\D+(\d+)\D+([\d.]+)\D*([EW])/i;
+  const both = text.match(regexBoth);
+  if (both) {
+    document.getElementById('lat_deg').value = both[1];
+    document.getElementById('lat_min').value = both[2];
+    document.getElementById('lat_sec').value = both[3];
+    document.getElementById('lat_dir').value = both[4].toUpperCase();
+
+    document.getElementById('lon_deg').value = both[5];
+    document.getElementById('lon_min').value = both[6];
+    document.getElementById('lon_sec').value = both[7];
+    document.getElementById('lon_dir').value = both[8].toUpperCase();
+
+    convert();
+    return;
+  }
+
+  // try single coordinate (e.g. GPS Latitude: 6 deg 58' 5.65" S)
+  const regexSingle = /(\d+)\D+(\d+)\D+([\d.]+)\D*([NSEW])/i;
+  const single = text.match(regexSingle);
+  if (single) {
+    const dir = single[4].toUpperCase();
+    if (dir === 'N' || dir === 'S') {
+      document.getElementById('lat_deg').value = single[1];
+      document.getElementById('lat_min').value = single[2];
+      document.getElementById('lat_sec').value = single[3];
+      document.getElementById('lat_dir').value = dir;
+    } else {
+      document.getElementById('lon_deg').value = single[1];
+      document.getElementById('lon_min').value = single[2];
+      document.getElementById('lon_sec').value = single[3];
+      document.getElementById('lon_dir').value = dir;
+    }
+    // don't convert automatically if only one coord found
+    try { convert(); } catch (e) {}
+    return;
+  }
+
+  alert('Tidak menemukan pola DMS. Pastikan format seperti: 6 deg 58\' 5.65" S, 107 deg 37\' 44.61" E');
+}
+</script>
+</body>
+</html>
